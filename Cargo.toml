@@ -15,11 +15,12 @@ name = "_core"
 crate-type = ["cdylib"]
 
 [features]
-default = ["camera", "highgui", "imgcodecs", "parallel"]
+default = ["camera", "highgui", "imgcodecs", "parallel", "simulation"]
 camera = ["rustcv/camera", "dep:rustcv-camera"]
 highgui = ["rustcv/highgui"]
 imgcodecs = ["rustcv/imgcodecs"]
 parallel = ["rustcv/parallel"]
+simulation = ["camera", "dep:rustcv-simulation"]
 ttf-font = ["rustcv/ttf-font"]
 turbojpeg = ["camera", "rustcv/turbojpeg"]
 
@@ -27,6 +28,7 @@ turbojpeg = ["camera", "rustcv/turbojpeg"]
 pyo3 = { version = "0.24", features = ["extension-module"] }
 rustcv = { version = "0.5.0", path = "../RustCV/rustcv", default-features = false }
 rustcv-camera = { version = "0.5.0", path = "../RustCV/rustcv-camera", optional = true }
+rustcv-simulation = { version = "0.5.0", path = "../RustCV/rustcv-simulation", optional = true }
 
 [profile.release]
 lto = "thin"
