@@ -13,18 +13,19 @@ jobs:
   linux:
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - target: x86_64
-            runner: ubuntu-22.04
+            runner: ubuntu-latest
           - target: aarch64
-            runner: ubuntu-22.04-arm
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
-          args: --release --out dist --find-interpreter -i python3.10 python3.11 python3.12 python3.13
+          args: --release --out dist -i python3.10 python3.11 python3.12 python3.13
           manylinux: "2_28"
           before-script-linux: dnf install -y clang-libs kernel-headers
       - uses: actions/upload-artifact@v4
@@ -33,11 +34,18 @@ jobs:
           path: dist
 
   macos:
-    runs-on: macos-14
+    runs-on: ${{ matrix.platform.runner }}
     strategy:
+      fail-fast: false
       matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+        platform:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
         python-version: ["3.10", "3.11", "3.12", "3.13"]
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,16 +53,17 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - uses: PyO3/maturin-action@v1
         with:
-          target: ${{ matrix.target }}
-          args: --release --out dist -i python${{ matrix.python-version }}
+          target: ${{ matrix.platform.target }}
+          args: --release --out dist -i python
       - uses: actions/upload-artifact@v4
         with:
-          name: wheels-macos-${{ matrix.target }}-py${{ matrix.python-version }}
+          name: wheels-macos-${{ matrix.platform.target }}-py${{ matrix.python-version }}
           path: dist
 
   windows:
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
@@ -65,7 +74,7 @@ jobs:
       - uses: PyO3/maturin-action@v1
         with:
           target: x64
-          args: --release --out dist -i python${{ matrix.python-version }}
+          args: --release --out dist -i python
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-windows-x64-py${{ matrix.python-version }}
