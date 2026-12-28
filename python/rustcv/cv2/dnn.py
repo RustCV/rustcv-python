@@ -37,19 +37,24 @@ def blobFromImage(  # noqa: N802
 
     arr = np.asarray(image)
     h_in, w_in = int(arr.shape[0]), int(arr.shape[1])
-    target_w = int(size[0]) if size[0] > 0 else w_in
-    target_h = int(size[1]) if size[1] > 0 else h_in
+    req_w, req_h = int(size[0]), int(size[1])
+    if (req_w <= 0) != (req_h <= 0):
+        raise ValueError(f"size must have both dimensions > 0 or both == 0, got {size}")
+    target_w = req_w if req_w > 0 else w_in
+    target_h = req_h if req_h > 0 else h_in
 
     if isinstance(mean, (int, float)):
-        mean_tuple = (float(mean), float(mean), float(mean))
+        mean_tuple = (float(mean), 0.0, 0.0)
     else:
         vals = tuple(float(v) for v in mean)
-        if len(vals) == 1:
-            mean_tuple = (vals[0], vals[0], vals[0])
-        elif len(vals) >= 3:
-            mean_tuple = (vals[0], vals[1], vals[2])
+        if len(vals) == 0:
+            mean_tuple = (0.0, 0.0, 0.0)
+        elif len(vals) == 1:
+            mean_tuple = (vals[0], 0.0, 0.0)
+        elif len(vals) == 2:
+            mean_tuple = (vals[0], vals[1], 0.0)
         else:
-            raise ValueError("mean must be a scalar or 3-element tuple")
+            mean_tuple = (vals[0], vals[1], vals[2])
 
     # OpenCV computes (pixel - mean) * scalefactor; RustCV computes (pixel * scale - mean) / std.
     # Scaling mean by scalefactor makes both formulas mathematically identical.
