@@ -3,6 +3,8 @@
 mod buffer;
 mod dlpack;
 mod error;
+#[cfg(feature = "imgcodecs")]
+mod imgcodecs;
 mod mat;
 mod types;
 
@@ -186,6 +188,8 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     error::register_exceptions(m)?;
     types::register_types(m)?;
     mat::register_mat(m)?;
+    #[cfg(feature = "imgcodecs")]
+    imgcodecs::register_imgcodecs(m)?;
 
     m.add_function(wrap_pyfunction!(simd_backend, m)?)?;
     m.add_function(wrap_pyfunction!(parallel_enabled, m)?)?;

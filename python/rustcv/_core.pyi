@@ -244,6 +244,42 @@ class MatPool:
         alignment: int = 1,
     ) -> PooledMat: ...
 
+class ImageFormat:
+    Png: ImageFormat
+    Jpeg: ImageFormat
+    Bmp: ImageFormat
+
+class ImreadMode:
+    Color: ImreadMode
+    Grayscale: ImreadMode
+    Unchanged: ImreadMode
+
+class ImageDecodeLimits:
+    def __init__(
+        self,
+        max_width: int = 16384,
+        max_height: int = 16384,
+        max_alloc_bytes: int = 536870912,
+    ) -> None: ...
+    @property
+    def max_width(self) -> int: ...
+    @property
+    def max_height(self) -> int: ...
+    @property
+    def max_alloc_bytes(self) -> int: ...
+
+def imread(
+    path: str | Any,
+    mode: ImreadMode = ...,
+    limits: ImageDecodeLimits | None = None,
+) -> Mat: ...
+def imdecode(
+    buf: bytes,
+    mode: ImreadMode = ...,
+    limits: ImageDecodeLimits | None = None,
+) -> Mat: ...
+def imwrite(path: str | Any, mat: Mat | Any) -> None: ...
+def imencode(format: ImageFormat | str, mat: Mat | Any) -> bytes: ...
 def from_dlpack(ext_tensor: Any, layout: TensorLayout = ...) -> Mat: ...
 def simd_backend() -> str: ...
 def parallel_enabled() -> bool: ...
