@@ -288,8 +288,14 @@ impl PyCameraConfig {
         decode_limits: Option<PyFrameDecodeLimits>,
     ) -> PyResult<Self> {
         let mut cfg = CameraConfig::new().buffer_count(buffer_count);
-        if let (Some(w), Some(h)) = (width, height) {
-            cfg = cfg.resolution(w, h);
+        match (width, height) {
+            (Some(w), Some(h)) => cfg = cfg.resolution(w, h),
+            (None, None) => {}
+            _ => {
+                return Err(PyValueError::new_err(
+                    "width and height must both be specified or both omitted",
+                ));
+            }
         }
         if max_fps {
             cfg = cfg.max_fps();
