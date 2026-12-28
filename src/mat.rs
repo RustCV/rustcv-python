@@ -181,6 +181,21 @@ impl PyMat {
     }
 
     #[getter]
+    fn is_continuous(&self) -> bool {
+        self.inner.is_continuous()
+    }
+
+    #[getter]
+    fn pixel_bytes(&self) -> usize {
+        self.inner.pixel_bytes()
+    }
+
+    #[getter]
+    fn row_byte_width(&self) -> usize {
+        self.inner.row_byte_width()
+    }
+
+    #[getter]
     fn nbytes(&self) -> usize {
         self.inner.data.len()
     }
@@ -211,6 +226,11 @@ impl PyMat {
     /// Return a deep copy of this `Mat`.
     fn clone(&self) -> Self {
         Self::from_mat(self.inner.clone())
+    }
+
+    /// Return a tightly packed (contiguous, zero row-padding) clone of this `Mat`.
+    fn clone_packed(&self) -> Self {
+        Self::from_mat(self.inner.clone_packed())
     }
 
     /// Crop an `Hwc` ROI into a newly owned tightly packed `Mat`.
@@ -288,9 +308,20 @@ impl PyMat {
             TensorLayout::Chw => step == cols * elem_bytes,
             _ => false,
         };
-        if (flags & ffi::PyBUF_C_CONTIGUOUS) == ffi::PyBUF_C_CONTIGUOUS && !is_c_contiguous {
+        let is_f_contiguous = is_c_contiguous && shape.iter().filter(|&&d| d > 1).count() <= 1;
+
+        let wants_strides = (flags & ffi::PyBUF_STRIDES) == ffi::PyBUF_STRIDES;
+        let wants_c = (flags & ffi::PyBUF_C_CONTIGUOUS) == ffi::PyBUF_C_CONTIGUOUS;
+        let wants_f = (flags & ffi::PyBUF_F_CONTIGUOUS) == ffi::PyBUF_F_CONTIGUOUS;
+        let wants_any = (flags & ffi::PyBUF_ANY_CONTIGUOUS) == ffi::PyBUF_ANY_CONTIGUOUS;
+
+        if (!wants_strides && !is_c_contiguous)
+            || (wants_c && !is_c_contiguous)
+            || (wants_f && !is_f_contiguous)
+            || (wants_any && !is_c_contiguous && !is_f_contiguous)
+        {
             return Err(PyBufferError::new_err(
-                "strided Mat is not C-contiguous; request a strided view or clone_packed()",
+                "strided Mat does not satisfy requested contiguity flags; request a strided view or call clone_packed()",
             ));
         }
 
@@ -315,6 +346,7 @@ impl PyMat {
         let shape_ptr = meta.shape.as_mut_ptr();
         let strides_ptr = meta.strides.as_mut_ptr();
 
+        let wants_nd = (flags & ffi::PyBUF_ND) == ffi::PyBUF_ND;
         let v = unsafe { &mut *view };
         v.buf = mat.data.as_ptr() as *mut c_void;
         v.obj = slf.into_ptr();
@@ -326,13 +358,13 @@ impl PyMat {
         } else {
             std::ptr::null_mut()
         };
-        v.ndim = ndim;
-        v.shape = if (flags & ffi::PyBUF_ND) != 0 {
+        v.ndim = if wants_nd { ndim } else { 0 };
+        v.shape = if wants_nd {
             shape_ptr
         } else {
             std::ptr::null_mut()
         };
-        v.strides = if (flags & ffi::PyBUF_STRIDES) != 0 {
+        v.strides = if wants_strides {
             strides_ptr
         } else {
             std::ptr::null_mut()
@@ -395,10 +427,23 @@ pub struct PyScratchBuf {
 #[pymethods]
 impl PyScratchBuf {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (capacity = 0))]
+    fn new(capacity: usize) -> Self {
         Self {
-            inner: ScratchBuf::new(),
+            inner: if capacity > 0 {
+                ScratchBuf::with_capacity(capacity)
+            } else {
+                ScratchBuf::new()
+            },
         }
+    }
+
+    fn capacity(&self) -> usize {
+        self.inner.capacity()
+    }
+
+    fn clear(&mut self) {
+        self.inner.clear();
     }
 }
 
@@ -428,6 +473,14 @@ pub struct PyPooledMat {
 
 #[pymethods]
 impl PyPooledMat {
+    /// Detach the checked-out `Mat` from the pool so it will not be recycled on `__exit__`.
+    fn detach<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyMat>> {
+        match self.mat.take() {
+            Some(m) => Ok(m.bind(py).clone()),
+            None => Err(PyValueError::new_err("PooledMat has already been released")),
+        }
+    }
+
     fn __enter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyMat>> {
         match &self.mat {
             Some(m) => Ok(m.bind(py).clone()),
@@ -485,6 +538,10 @@ impl PyMatPool {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .len()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.__len__() == 0
     }
 
     fn clear(&self) {
