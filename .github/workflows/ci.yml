@@ -19,6 +19,11 @@ on:
       - "tests/**"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
+    inputs:
+      only_headless_gate:
+        description: "Run only Headless Linux Container Import Gate"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -27,6 +32,7 @@ concurrency:
 jobs:
   lint-and-test:
     name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    if: ${{ !inputs.only_headless_gate }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -95,8 +101,8 @@ jobs:
           working-directory: rustcv-python
           command: build
           args: --release --out dist -i python3.12
-          manylinux: auto
-          before-script-linux: yum install -y clang-libs kernel-headers
+          manylinux: "2_28"
+          before-script-linux: dnf install -y clang-libs kernel-headers
       - name: Verify `import rustcv` in minimal headless Python container (0 X11/Wayland libs)
         run: |
           docker run --rm -v "$PWD/rustcv-python/dist:/dist:ro" python:3.12-slim bash -c '
