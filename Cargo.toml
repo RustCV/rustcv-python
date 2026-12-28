@@ -26,9 +26,9 @@ turbojpeg = ["camera", "rustcv/turbojpeg"]
 
 [dependencies]
 pyo3 = { version = "0.24", features = ["extension-module"] }
-rustcv = { version = "0.5.0", path = "../RustCV/rustcv", default-features = false }
-rustcv-camera = { version = "0.5.0", path = "../RustCV/rustcv-camera", optional = true }
-rustcv-simulation = { version = "0.5.0", path = "../RustCV/rustcv-simulation", optional = true }
+rustcv = { version = "0.5.0", default-features = false }
+rustcv-camera = { version = "0.5.0", optional = true }
+rustcv-simulation = { version = "0.5.0", optional = true }
 
 [profile.release]
 lto = "thin"
