@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
+import pytest
 
 import rustcv
 
@@ -113,3 +114,17 @@ def test_filters_pyramids_hist_warp_and_drawing() -> None:
     rustcv.polylines(canvas, [(10, 10), (50, 10), (30, 50)], True, (255, 255, 0), 1)
     rustcv.put_text(canvas, "RustCV", (4, 50), 1.0, (255, 255, 255))
     assert int(np.asarray(canvas).sum()) > 0
+
+
+def test_into_aliasing_and_active_export_guards() -> None:
+    mat = rustcv.Mat(16, 16, 3, rustcv.ElementType.U8)
+    # src is dst must raise standard RuntimeError (PyBorrowMutError), never panic
+    with pytest.raises(RuntimeError):
+        rustcv.cvt_color_into(mat, mat, rustcv.ColorConversionCode.BgrToRgb)
+
+    # dst with active zero-copy NumPy export must raise BufferError
+    dst = rustcv.Mat(16, 16, 3, rustcv.ElementType.U8)
+    view = np.asarray(dst)
+    with pytest.raises(BufferError):
+        rustcv.cvt_color_into(mat, dst, rustcv.ColorConversionCode.BgrToRgb)
+    del view
