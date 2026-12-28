@@ -1,0 +1,34 @@
+[package]
+name = "rustcv-python"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Leon Li <leon@leonrust.com>"]
+license = "MIT OR Apache-2.0"
+description = "PyO3 native extension (_core) for the rustcv Python package."
+repository = "https://github.com/RustCV/rustcv-python"
+homepage = "https://rustcv.org"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[features]
+default = ["camera", "highgui", "imgcodecs", "parallel"]
+camera = ["rustcv/camera", "dep:rustcv-camera"]
+highgui = ["rustcv/highgui"]
+imgcodecs = ["rustcv/imgcodecs"]
+parallel = ["rustcv/parallel"]
+ttf-font = ["rustcv/ttf-font"]
+turbojpeg = ["camera", "rustcv/turbojpeg"]
+
+[dependencies]
+pyo3 = { version = "0.24", features = ["extension-module"] }
+rustcv = { version = "0.5.0", path = "../RustCV/rustcv", default-features = false }
+rustcv-camera = { version = "0.5.0", path = "../RustCV/rustcv-camera", optional = true }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3

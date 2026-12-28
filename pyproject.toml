@@ -1,0 +1,71 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "rustcv"
+version = "0.1.0"
+description = "High-performance, pure-Rust computer vision framework for Python with zero-copy NumPy/DLPack interop, fused AI preprocessing, native camera capture, and OpenCV cv2 compatibility."
+readme = "docs/README.md"
+requires-python = ">=3.10"
+license = { text = "MIT OR Apache-2.0" }
+authors = [{ name = "Leon Li", email = "leon@leonrust.com" }]
+keywords = [
+    "computer-vision",
+    "opencv",
+    "image-processing",
+    "dlpack",
+    "camera",
+    "robotics",
+    "rust",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Rust",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Image Processing",
+    "Typing :: Typed",
+]
+dependencies = ["numpy>=1.24"]
+
+[project.urls]
+Homepage = "https://rustcv.org"
+Repository = "https://github.com/RustCV/rustcv-python"
+Documentation = "https://github.com/RustCV/rustcv-python/tree/main/docs"
+Issues = "https://github.com/RustCV/rustcv-python/issues"
+
+[tool.maturin]
+python-source = "python"
+module-name = "rustcv._core"
+features = ["pyo3/extension-module"]
+strip = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+packages = ["rustcv"]
+mypy_path = "python"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["python", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
