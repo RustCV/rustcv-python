@@ -240,7 +240,7 @@ def rotate(
 
 def resize(
     src: Any,
-    dsize: tuple[int, int],
+    dsize: tuple[int, int] | None,
     dst: np.ndarray[Any, Any] | None = None,
     fx: float = 0.0,
     fy: float = 0.0,
@@ -253,8 +253,10 @@ def resize(
             "(INTER_AREA and INTER_CUBIC are scheduled for v0.2.0); "
             "use INTER_NEAREST or INTER_LINEAR."
         )
-    w, h = int(dsize[0]), int(dsize[1])
+    w, h = (0, 0) if dsize is None else (int(dsize[0]), int(dsize[1]))
     if w == 0 and h == 0:
+        if fx <= 0.0 or fy <= 0.0:
+            raise ValueError("fx and fy must be > 0 when dsize is (0, 0) or None")
         arr = np.asarray(src)
         w = max(1, round(arr.shape[1] * fx))
         h = max(1, round(arr.shape[0] * fy))
@@ -373,7 +375,15 @@ def Sobel(  # noqa: N802
     dst: np.ndarray[Any, Any] | None = None,
     ksize: int = 3,
 ) -> np.ndarray[Any, Any]:
-    _ = (ddepth, dx, dy)
+    if ddepth not in (-1, CV_8U):
+        raise NotImplementedError(
+            f"Sobel(ddepth={ddepth}) only supports ddepth=-1 or CV_8U in v0.1.0 "
+            "(rustcv.sobel computes uint8 L1 |Gx|+|Gy| gradient magnitude)."
+        )
+    if (dx, dy) != (1, 1):
+        raise NotImplementedError(
+            f"Sobel(dx={dx}, dy={dy}) only supports (dx=1, dy=1) L1 magnitude in v0.1.0."
+        )
     if ksize != 3:
         raise NotImplementedError("Sobel only supports ksize=3 L1 gradient magnitude in v0.1.0.")
     return _to_ndarray(rustcv.sobel(src), dst)
@@ -397,14 +407,18 @@ def threshold(
     type: int,  # noqa: A002
     dst: np.ndarray[Any, Any] | None = None,
 ) -> tuple[float, np.ndarray[Any, Any]]:
-    _ = maxval
-    if (type & THRESH_OTSU) != 0:
+    if int(round(maxval)) != 255:
+        raise NotImplementedError(
+            f"threshold(maxval={maxval}) only supports maxval=255 in rustcv.cv2 v0.1.0."
+        )
+    if type in (THRESH_OTSU, THRESH_BINARY | THRESH_OTSU):
         kind = rustcv.ThresholdType.otsu()
     elif type == THRESH_BINARY:
         kind = rustcv.ThresholdType.binary(max(0, min(255, int(round(thresh)))))
     else:
         raise NotImplementedError(
-            f"threshold(type={type}) only supports THRESH_BINARY and THRESH_OTSU in v0.1.0."
+            f"threshold(type={type}) only supports THRESH_BINARY and "
+            "THRESH_BINARY | THRESH_OTSU in v0.1.0."
         )
     mat, used_t = rustcv.threshold(src, kind)
     return float(used_t), _to_ndarray(mat, dst)
@@ -624,11 +638,23 @@ class VideoCapture:
 
     def set(self, propId: int, value: float) -> bool:  # noqa: N803
         if propId == CAP_PROP_FRAME_WIDTH:
-            self._cap.set_resolution(int(value), max(1, self._cap.height))
-            return True
+            w = int(value)
+            if w <= 0:
+                return False
+            try:
+                self._cap.set_resolution(w, max(1, self._cap.height))
+                return True
+            except rustcv.CameraError:
+                return False
         if propId == CAP_PROP_FRAME_HEIGHT:
-            self._cap.set_resolution(max(1, self._cap.width), int(value))
-            return True
+            h = int(value)
+            if h <= 0:
+                return False
+            try:
+                self._cap.set_resolution(max(1, self._cap.width), h)
+                return True
+            except rustcv.CameraError:
+                return False
         raise NotImplementedError(f"VideoCapture.set(propId={propId}) is not supported in v0.1.0.")
 
 
