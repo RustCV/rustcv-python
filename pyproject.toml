@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "rustcv"
 version = "0.1.0"
 description = "High-performance, pure-Rust computer vision framework for Python with zero-copy NumPy/DLPack interop, fused AI preprocessing, native camera capture, and OpenCV cv2 compatibility."
-readme = "docs/README.md"
+readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT OR Apache-2.0" }
 authors = [{ name = "Leon Li", email = "leon@leonrust.com" }]
