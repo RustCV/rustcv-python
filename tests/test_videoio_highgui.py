@@ -78,6 +78,14 @@ def test_highgui_rejects_non_main_thread_deterministically() -> None:
     assert rustcv.KEY_ESCAPE == 27
     assert rustcv.KEY_SPACE == 32
     assert rustcv.is_window_open("nonexistent_window") is False
+    # wait_key(0) with no open windows returns -1 immediately without hanging
+    assert rustcv.wait_key(0) == -1
+
+    # Partial CameraConfig resolution raises ValueError
+    with pytest.raises(ValueError):
+        rustcv.CameraConfig(width=640)
+    with pytest.raises(ValueError):
+        rustcv.CameraConfig(height=480)
 
     caught: list[Exception] = []
 
