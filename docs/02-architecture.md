@@ -122,7 +122,7 @@ name = "_core"
 crate-type = ["cdylib"]
 
 [features]
-default = ["camera", "highgui", "imgcodecs", "parallel"]
+default = ["camera", "highgui", "imgcodecs", "parallel", "simulation"]
 camera = ["rustcv/camera", "dep:rustcv-camera"]
 highgui = ["rustcv/highgui"]
 imgcodecs = ["rustcv/imgcodecs"]
@@ -134,15 +134,15 @@ simulation = ["camera", "dep:rustcv-simulation"]
 
 [dependencies]
 pyo3 = { version = "0.24", features = ["extension-module"] }
-rustcv = { path = "../RustCV/rustcv", default-features = false }
-rustcv-camera = { path = "../RustCV/rustcv-camera", optional = true }
-rustcv-simulation = { path = "../RustCV/rustcv-simulation", optional = true }
+rustcv = { version = "0.5.0", default-features = false }
+rustcv-camera = { version = "0.5.0", optional = true }
+rustcv-simulation = { version = "0.5.0", optional = true }
 ```
 
 **Wiring Design Choices**:
 - **`default-features = false` on `rustcv` + Explicit Feature Forwarding**: Allows headless server wheels (or minimal edge builds) to toggle `highgui` or `camera` cleanly while enabling `parallel` (Rayon) by default in standard PyPI wheels.
 - **Zero Duplicate `ndarray` Runtime Dependency in `_core`**: Python consumers already interoperate via PEP 3118 `Py_buffer` (NumPy) and DLPack v1.0 (PyTorch/ONNX Runtime/JAX) directly over `Mat::data`, `Mat::step`, `TensorLayout`, and `rustcv::core::dlpack`, avoiding unnecessary `ndarray` marshaling in the Python extension.
-- **`rustcv-simulation` Isolation**: `rustcv-simulation` declares `publish = false` upstream in `RustCV/rustcv-simulation/Cargo.toml` and is intended for hardware-free testing and CI. In `rustcv-python`, `simulation` is an opt-in Cargo feature enabled in `pytest` CI builds (and excluded or cleanly separated from stripped release binaries if `crates.io` publication of Rust sources is ever desired, though PyPI binary wheels link it statically only when `simulation` is enabled).
+- **`rustcv-simulation` Availability**: `rustcv-simulation = "0.5.0"` is published on crates.io, so both prebuilt binary wheels and `pip install --no-binary rustcv` (`sdist`) source builds support `rustcv.SimulatedCamera` out of the box for deterministic hardware-free testing and CI.
 - **WASM Exclusion**: PyPI wheels target native desktop/server Python platforms (`linux` x86_64/aarch64, `macos` arm64/x86_64, `windows` amd64). `wasm32-unknown-unknown` is **excluded** from `rustcv-python` wheel builds because `rustcv-camera`, `highgui` (`minifb`), and `parallel` (`rayon`) are gated on `#[cfg(not(target_arch = "wasm32"))]` upstream (browser WASM runs directly on `rustcv` in Rust/JS).
 
 ### 2.2 `abi3-py311` vs. Per-Version `cp310`–`cp313` Wheels Analysis
