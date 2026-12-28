@@ -96,6 +96,7 @@ jobs:
           command: build
           args: --release --out dist -i python3.12
           manylinux: auto
+          before-script-linux: yum install -y clang-libs kernel-headers
       - name: Verify `import rustcv` in minimal headless Python container (0 X11/Wayland libs)
         run: |
           docker run --rm -v "$PWD/rustcv-python/dist:/dist:ro" python:3.12-slim bash -c '
