@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 __version__: str
 DEFAULT_MIN_PARALLEL_PIXELS: int
 DEFAULT_MIN_ROWS_PER_CHUNK: int
+SIMD_ALIGN: int
+PAGE_ALIGN: int
 
 class RustCvError(RuntimeError): ...
 class InvalidDimensionsError(RustCvError, ValueError): ...
@@ -76,6 +80,160 @@ class TickMeter:
     @property
     def counter(self) -> int: ...
 
+class ElementType:
+    U8: ElementType
+    U16: ElementType
+    F32: ElementType
+    I16: ElementType
+    F16: ElementType
+    def byte_size(self) -> int: ...
+    def format_char(self) -> str: ...
+
+class TensorLayout:
+    Hwc: TensorLayout
+    Chw: TensorLayout
+
+class ColorSpace:
+    Srgb: ColorSpace
+    Bt601: ColorSpace
+    Bt709: ColorSpace
+    Bt2020: ColorSpace
+
+class ColorRange:
+    Full: ColorRange
+    Limited: ColorRange
+
+class Point:
+    x: int
+    y: int
+    def __init__(self, x: int, y: int) -> None: ...
+
+class Rect:
+    x: int
+    y: int
+    width: int
+    height: int
+    def __init__(self, x: int, y: int, width: int, height: int) -> None: ...
+
+class Scalar:
+    def __init__(self, v0: int, v1: int = 0, v2: int = 0) -> None: ...
+    @staticmethod
+    def all(v: int) -> Scalar: ...
+    @staticmethod
+    def bgr(b: int, g: int, r: int) -> Scalar: ...
+    @property
+    def v0(self) -> int: ...
+    @property
+    def v1(self) -> int: ...
+    @property
+    def v2(self) -> int: ...
+    @property
+    def val(self) -> tuple[int, int, int]: ...
+
+class Mat:
+    def __init__(
+        self,
+        rows: int,
+        cols: int,
+        channels: int = 3,
+        elem_type: ElementType = ...,
+        layout: TensorLayout = ...,
+    ) -> None: ...
+    @staticmethod
+    def aligned(
+        rows: int,
+        cols: int,
+        channels: int = 3,
+        elem_type: ElementType = ...,
+        alignment: int = ...,
+        layout: TensorLayout = ...,
+    ) -> Mat: ...
+    @staticmethod
+    def empty() -> Mat: ...
+    @staticmethod
+    def from_numpy(arr: Any, layout: TensorLayout = ...) -> Mat: ...
+    @staticmethod
+    def from_buffer(buf: Any, layout: TensorLayout = ...) -> Mat: ...
+    @property
+    def rows(self) -> int: ...
+    @property
+    def cols(self) -> int: ...
+    @property
+    def channels(self) -> int: ...
+    @property
+    def step(self) -> int: ...
+    @property
+    def elem_type(self) -> ElementType: ...
+    @property
+    def layout(self) -> TensorLayout: ...
+    @property
+    def color_space(self) -> ColorSpace: ...
+    @color_space.setter
+    def color_space(self, cs: ColorSpace) -> None: ...
+    @property
+    def color_range(self) -> ColorRange: ...
+    @color_range.setter
+    def color_range(self, cr: ColorRange) -> None: ...
+    @property
+    def is_empty(self) -> bool: ...
+    @property
+    def nbytes(self) -> int: ...
+    @property
+    def shape(self) -> list[int]: ...
+    @property
+    def data_ptr(self) -> int: ...
+    def clone(self) -> Mat: ...
+    def crop(self, rect: Rect) -> Mat: ...
+    def ensure_size(
+        self,
+        rows: int,
+        cols: int,
+        channels: int = 3,
+        elem_type: ElementType = ...,
+    ) -> None: ...
+    def __dlpack_device__(self) -> tuple[int, int]: ...
+    def __dlpack__(
+        self,
+        *,
+        stream: Any = None,
+        max_version: tuple[int, int] | None = None,
+        dl_device: tuple[int, int] | None = None,
+        copy: bool | None = None,
+    ) -> Any: ...
+
+class ScratchBuf:
+    def __init__(self) -> None: ...
+
+class PooledMat:
+    def __enter__(self) -> Mat: ...
+    def __exit__(self, exc_type: Any = None, exc_val: Any = None, exc_tb: Any = None) -> bool: ...
+
+class MatPool:
+    def __init__(self, max_pooled: int = 8) -> None: ...
+    @property
+    def max_pooled(self) -> int: ...
+    def __len__(self) -> int: ...
+    def clear(self) -> None: ...
+    def prewarm(
+        self,
+        count: int,
+        rows: int,
+        cols: int,
+        channels: int = 3,
+        elem_type: ElementType = ...,
+        layout: TensorLayout = ...,
+    ) -> None: ...
+    def acquire(
+        self,
+        rows: int,
+        cols: int,
+        channels: int = 3,
+        elem_type: ElementType = ...,
+        layout: TensorLayout = ...,
+        alignment: int = 1,
+    ) -> PooledMat: ...
+
+def from_dlpack(ext_tensor: Any, layout: TensorLayout = ...) -> Mat: ...
 def simd_backend() -> str: ...
 def parallel_enabled() -> bool: ...
 def parallel_config() -> ParallelConfig: ...

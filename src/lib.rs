@@ -1,6 +1,10 @@
 //! Native PyO3 extension module (`rustcv._core`) for `rustcv-python`.
 
+mod buffer;
+mod dlpack;
 mod error;
+mod mat;
+mod types;
 
 use pyo3::prelude::*;
 
@@ -180,6 +184,8 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
 
     error::register_exceptions(m)?;
+    types::register_types(m)?;
+    mat::register_mat(m)?;
 
     m.add_function(wrap_pyfunction!(simd_backend, m)?)?;
     m.add_function(wrap_pyfunction!(parallel_enabled, m)?)?;
