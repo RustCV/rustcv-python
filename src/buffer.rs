@@ -56,7 +56,16 @@ pub fn parse_format_to_elem_type(fmt: *const std::ffi::c_char) -> PyResult<Eleme
     let s = unsafe { CStr::from_ptr(fmt) }
         .to_str()
         .map_err(|_| PyValueError::new_err("non-UTF-8 buffer format string"))?;
-    let trimmed = s.trim_start_matches(['@', '=', '<']);
+    let native_endian = if cfg!(target_endian = "little") {
+        '<'
+    } else {
+        '>'
+    };
+    let trimmed = s
+        .strip_prefix('@')
+        .or_else(|| s.strip_prefix('='))
+        .or_else(|| s.strip_prefix(native_endian))
+        .unwrap_or(s);
     match trimmed {
         "B" => Ok(ElementType::U8),
         "H" => Ok(ElementType::U16),
@@ -64,9 +73,29 @@ pub fn parse_format_to_elem_type(fmt: *const std::ffi::c_char) -> PyResult<Eleme
         "e" => Ok(ElementType::F16),
         "f" => Ok(ElementType::F32),
         other => Err(PyValueError::new_err(format!(
-            "unsupported buffer dtype format '{other}'; expected one of u8('B'), u16('H'), i16('h'), f16('e'), f32('f')"
+            "unsupported buffer dtype format '{other}'; expected native-endian u8('B'), u16('H'), i16('h'), f16('e'), f32('f')"
         ))),
     }
+}
+
+fn validate_max_offset(dims: &[usize], strides: &[usize], elem_bytes: usize) -> PyResult<()> {
+    let mut max_off = 0usize;
+    for (&d, &s) in dims.iter().zip(strides.iter()) {
+        let span = d
+            .saturating_sub(1)
+            .checked_mul(s)
+            .ok_or_else(|| PyValueError::new_err("buffer stride arithmetic overflow"))?;
+        max_off = max_off
+            .checked_add(span)
+            .ok_or_else(|| PyValueError::new_err("buffer stride arithmetic overflow"))?;
+    }
+    let end = max_off
+        .checked_add(elem_bytes)
+        .ok_or_else(|| PyValueError::new_err("buffer end offset overflow"))?;
+    if end > isize::MAX as usize {
+        return Err(PyValueError::new_err("buffer byte span exceeds isize::MAX"));
+    }
+    Ok(())
 }
 
 /// Copy any compatible PEP 3118 buffer (2D `[H, W]` or 3D `[H, W, C]` / `[C, H, W]`)
@@ -80,6 +109,17 @@ pub fn mat_from_py_buffer(
     let view = guard.view();
     let elem_type = parse_format_to_elem_type(view.format)?;
     let elem_bytes = elem_type.byte_size();
+    if view.itemsize as usize != elem_bytes {
+        return Err(PyValueError::new_err(format!(
+            "buffer itemsize {} does not match element byte size {elem_bytes}",
+            view.itemsize
+        )));
+    }
+    if !view.suboffsets.is_null() {
+        return Err(PyValueError::new_err(
+            "indirect PEP 3118 buffers with suboffsets are not supported",
+        ));
+    }
     let ndim = view.ndim as usize;
 
     if ndim != 2 && ndim != 3 {
@@ -102,6 +142,10 @@ pub fn mat_from_py_buffer(
             "negative dimensions or negative strides are not supported",
         ));
     }
+
+    let dims_usize: Vec<usize> = shape.iter().map(|&d| d as usize).collect();
+    let strides_usize: Vec<usize> = strides.iter().map(|&s| s as usize).collect();
+    validate_max_offset(&dims_usize, &strides_usize, elem_bytes)?;
 
     let (rows, cols, channels) = match (ndim, layout) {
         (2, _) => (shape[0] as usize, shape[1] as usize, 1usize),
