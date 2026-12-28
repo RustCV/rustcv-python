@@ -14,6 +14,71 @@ use pyo3::prelude::*;
 use rustcv::{ElementType, Mat, TensorLayout};
 
 use crate::error::to_py_err;
+use crate::mat::PyMat;
+
+/// Input image/tensor borrowed zero-copy from a [`PyMat`] or imported from a PEP 3118 buffer.
+pub enum MatInput<'py> {
+    Borrowed(PyRef<'py, PyMat>),
+    Owned(Mat),
+}
+
+impl<'py> MatInput<'py> {
+    /// Extract a `MatInput` from either a `rustcv.Mat` (zero-copy) or any PEP 3118 buffer.
+    pub fn from_any(
+        py: Python<'py>,
+        obj: &Bound<'py, PyAny>,
+        layout: TensorLayout,
+    ) -> PyResult<Self> {
+        if let Ok(mat_ref) = obj.downcast::<PyMat>() {
+            Ok(Self::Borrowed(mat_ref.borrow()))
+        } else {
+            Ok(Self::Owned(mat_from_py_buffer(py, obj, layout)?))
+        }
+    }
+
+    pub fn as_mat(&self) -> &Mat {
+        match self {
+            Self::Borrowed(r) => &r.inner,
+            Self::Owned(m) => m,
+        }
+    }
+}
+
+/// Raw immutable [`Mat`] pointer wrapper for zero-copy GIL-released execution.
+///
+/// # Safety
+/// Must only be dereferenced while the owning [`MatInput`] (holding a `PyRef<PyMat>` or
+/// owned `Mat`) remains pinned on the calling thread's stack.
+#[derive(Clone, Copy)]
+pub struct SendMatPtr(pub *const Mat);
+unsafe impl Send for SendMatPtr {}
+unsafe impl Sync for SendMatPtr {}
+
+impl SendMatPtr {
+    /// # Safety
+    /// Caller guarantees the pointed-to [`Mat`] outlives the returned reference and is not mutated.
+    pub unsafe fn as_ref(&self) -> &Mat {
+        unsafe { &*self.0 }
+    }
+}
+
+/// Raw mutable [`Mat`] pointer wrapper for zero-copy GIL-released `*_into` execution.
+///
+/// # Safety
+/// Must only be dereferenced while the owning `PyRefMut<PyMat>` (with `export_count == 0`)
+/// remains pinned on the calling thread's stack.
+#[allow(dead_code)]
+pub struct SendMatMutPtr(pub *mut Mat);
+unsafe impl Send for SendMatMutPtr {}
+
+#[allow(dead_code)]
+impl SendMatMutPtr {
+    /// # Safety
+    /// Caller guarantees exclusive access for the duration of the returned mutable reference.
+    pub unsafe fn as_mut(&mut self) -> &mut Mat {
+        unsafe { &mut *self.0 }
+    }
+}
 
 /// RAII guard for a CPython `Py_buffer` acquired via `PyObject_GetBuffer`.
 pub struct PyBufferGuard {
