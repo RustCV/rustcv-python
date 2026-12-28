@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
@@ -135,18 +136,24 @@ fn imread(
     Ok(PyMat::from_mat(mat))
 }
 
-/// Decode an in-memory PNG/JPEG/BMP byte buffer into a `Mat` (releases the GIL).
+/// Decode an in-memory PNG/JPEG/BMP byte buffer (`bytes`, `bytearray`, `memoryview`, or `np.ndarray`)
+/// into a `Mat` (releases the GIL).
 #[pyfunction]
 #[pyo3(signature = (buf, mode = PyImreadMode::Color, limits = None))]
 fn imdecode(
     py: Python<'_>,
-    buf: &[u8],
+    buf: &Bound<'_, PyAny>,
     mode: PyImreadMode,
     limits: Option<PyImageDecodeLimits>,
 ) -> PyResult<PyMat> {
     let rust_mode: ImreadMode = mode.into();
     let rust_limits = limits.map(|l| l.inner).unwrap_or_default();
-    let owned = buf.to_vec();
+    let owned: Vec<u8> = if let Ok(slice) = buf.extract::<&[u8]>() {
+        slice.to_vec()
+    } else {
+        let py_buf = PyBuffer::<u8>::get(buf)?;
+        py_buf.to_vec(py)?
+    };
     let mat = py
         .allow_threads(|| imdecode_with_limits(&owned, rust_mode, &rust_limits))
         .map_err(|e| to_py_err(py, e))?;

@@ -273,7 +273,7 @@ def imread(
     limits: ImageDecodeLimits | None = None,
 ) -> Mat: ...
 def imdecode(
-    buf: bytes,
+    buf: bytes | bytearray | memoryview | Any,
     mode: ImreadMode = ...,
     limits: ImageDecodeLimits | None = None,
 ) -> Mat: ...
