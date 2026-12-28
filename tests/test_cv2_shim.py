@@ -48,6 +48,12 @@ def test_cv2_shim_imgcodecs_and_core_ops_match_opencv(tmp_path: Path) -> None:
     res_cv = real_cv2.resize(bgr, (32, 24), interpolation=real_cv2.INTER_LINEAR)
     assert np.max(np.abs(res_rc.astype(np.int16) - res_cv.astype(np.int16))) <= 1
 
+    # dsize=None with fx/fy matches OpenCV; invalid fx/fy raises ValueError
+    half_rc = rc_cv2.resize(bgr, None, fx=0.5, fy=0.5)
+    assert half_rc.shape == (24, 32, 3)
+    with pytest.raises(ValueError):
+        rc_cv2.resize(bgr, (0, 0), fx=0.0, fy=0.0)
+
 
 def test_cv2_dnn_blob_from_image_matches_opencv() -> None:
     bgr = _sample_bgr(64, 64)
@@ -62,6 +68,20 @@ def test_cv2_dnn_blob_from_image_matches_opencv() -> None:
     assert blob_rc.shape == blob_cv.shape
     # Bilinear subpixel rounding differs by at most ~1/255
     assert np.max(np.abs(blob_rc - blob_cv)) <= 0.02
+
+    # Scalar mean matches OpenCV Scalar(m, 0, 0, 0) semantics (channel 0 only)
+    blob_scalar_rc = rc_cv2.dnn.blobFromImage(
+        bgr, scalefactor=1.0, size=(64, 64), mean=10.0, swapRB=False
+    )
+    blob_scalar_cv = real_cv2.dnn.blobFromImage(
+        bgr, scalefactor=1.0, size=(64, 64), mean=10.0, swapRB=False
+    )
+    assert np.allclose(blob_scalar_rc, blob_scalar_cv, atol=1e-4)
+
+    # Grayscale input produces (1, 1, H, W)
+    gray = rc_cv2.cvtColor(bgr, rc_cv2.COLOR_BGR2GRAY)
+    blob_gray = rc_cv2.dnn.blobFromImage(gray, scalefactor=1.0 / 255.0, size=(32, 32))
+    assert blob_gray.shape == (1, 1, 32, 32)
 
 
 def test_cv2_filters_hist_drawing_and_tickmeter() -> None:
@@ -103,7 +123,19 @@ def test_cv2_simulated_videocapture_and_not_implemented_guardrails() -> None:
     assert cap.get(rc_cv2.CAP_PROP_FRAME_HEIGHT) == 24.0
     ok, frame = cap.read()
     assert ok is True and frame is not None and frame.shape == (24, 32, 3)
+    assert cap.set(rc_cv2.CAP_PROP_FRAME_WIDTH, -10) is False
     cap.release()
+
+    # Fail-loud Sobel & threshold guardrails
+    gray = rc_cv2.cvtColor(_sample_bgr(16, 16), rc_cv2.COLOR_BGR2GRAY)
+    with pytest.raises(NotImplementedError):
+        rc_cv2.Sobel(gray, rc_cv2.CV_32F, 1, 1)
+    with pytest.raises(NotImplementedError):
+        rc_cv2.Sobel(gray, rc_cv2.CV_8U, 1, 0)
+    with pytest.raises(NotImplementedError):
+        rc_cv2.threshold(gray, 0, 255, 1 | rc_cv2.THRESH_OTSU)
+    with pytest.raises(NotImplementedError):
+        rc_cv2.threshold(gray, 128, 100, rc_cv2.THRESH_BINARY)
 
     with pytest.raises(NotImplementedError):
         rc_cv2.VideoCapture("movie.mp4")
