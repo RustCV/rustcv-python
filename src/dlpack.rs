@@ -9,7 +9,7 @@ use std::ffi::{c_char, c_void, CStr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use pyo3::exceptions::{PyBufferError, PyValueError};
+use pyo3::exceptions::{PyBufferError, PyTypeError, PyValueError};
 use pyo3::ffi;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
@@ -270,13 +270,19 @@ pub fn from_dlpack(
     let kwargs = pyo3::types::PyDict::new(py);
     kwargs.set_item("max_version", PyTuple::new(py, [1u32, 0u32])?)?;
 
-    // Try DLPack v1.0 first; fall back to legacy __dlpack__() if producer rejects max_version.
+    // Try DLPack v1.0 first; fall back to legacy __dlpack__() ONLY if producer rejects max_version with TypeError.
     let capsule = match dlpack_fn.call((), Some(&kwargs)) {
         Ok(cap) => cap,
-        Err(_) => dlpack_fn.call0()?,
+        Err(err) if err.is_instance_of::<PyTypeError>(py) => dlpack_fn.call0()?,
+        Err(err) => return Err(err),
     };
 
     let cap_ptr = capsule.as_ptr();
+    if unsafe { ffi::PyCapsule_CheckExact(cap_ptr) } == 0 {
+        return Err(PyTypeError::new_err(
+            "DLPack producer __dlpack__() did not return a PyCapsule",
+        ));
+    }
     let name_ptr: *const c_char = unsafe { ffi::PyCapsule_GetName(cap_ptr) };
     if name_ptr.is_null() {
         return Err(PyValueError::new_err(
@@ -291,8 +297,19 @@ pub fn from_dlpack(
         if raw.is_null() {
             return Err(PyErr::fetch(py));
         }
-        // Mark capsule as consumed so its destructor does not double-free.
-        unsafe { ffi::PyCapsule_SetName(cap_ptr, USED_DLTENSOR_VERSIONED_NAME.as_ptr()) };
+        // Mark capsule as consumed BEFORE touching/deleting raw so destructor cannot double-free.
+        if unsafe { ffi::PyCapsule_SetName(cap_ptr, USED_DLTENSOR_VERSIONED_NAME.as_ptr()) } != 0 {
+            return Err(PyErr::fetch(py));
+        }
+        let version_major = unsafe { (*raw).version.major };
+        if version_major != 1 {
+            if let Some(deleter) = unsafe { (*raw).deleter } {
+                unsafe { deleter(raw) };
+            }
+            return Err(PyValueError::new_err(format!(
+                "unsupported DLPack major version {version_major}; expected major version 1"
+            )));
+        }
 
         let result = unsafe { mat_from_dl_tensor(&(*raw).dl_tensor, rust_layout) };
         if let Some(deleter) = unsafe { (*raw).deleter } {
@@ -306,7 +323,9 @@ pub fn from_dlpack(
         if raw.is_null() {
             return Err(PyErr::fetch(py));
         }
-        unsafe { ffi::PyCapsule_SetName(cap_ptr, USED_DLTENSOR_NAME.as_ptr()) };
+        if unsafe { ffi::PyCapsule_SetName(cap_ptr, USED_DLTENSOR_NAME.as_ptr()) } != 0 {
+            return Err(PyErr::fetch(py));
+        }
 
         let result = unsafe { mat_from_dl_tensor(&(*raw).dl_tensor, rust_layout) };
         if let Some(deleter) = unsafe { (*raw).deleter } {
