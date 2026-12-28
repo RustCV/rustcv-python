@@ -456,7 +456,7 @@ fn cvt_color_into(
     code: PyColorConversionCode,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -486,7 +486,7 @@ fn flip_into(
     code: PyFlipCode,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -516,7 +516,7 @@ fn rotate_into(
     code: PyRotateCode,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -560,7 +560,7 @@ fn resize_into(
     interpolation: PyInterpolation,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -609,7 +609,7 @@ fn letterbox_into(
     interpolation: PyInterpolation,
 ) -> PyResult<PyLetterboxInfo> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -660,7 +660,7 @@ fn blob_from_image_into(
     config: &PyBlobConfig,
 ) -> PyResult<Option<PyLetterboxInfo>> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -703,14 +703,14 @@ fn gaussian_blur_into(
     scratch: Option<&Bound<'_, PyScratchBuf>>,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
     let k: BlurKernel = kernel.into();
 
     if let Some(sc_bound) = scratch {
-        let mut sc_ref = sc_bound.borrow_mut();
+        let mut sc_ref = sc_bound.try_borrow_mut()?;
         let mut sc_ptr = SendScratchPtr(&mut sc_ref.inner as *mut ScratchBuf);
         py.allow_threads(|| {
             imgproc::gaussian_blur_into(
@@ -755,12 +755,12 @@ fn box_blur_into(
     scratch: Option<&Bound<'_, PyScratchBuf>>,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
     if let Some(sc_bound) = scratch {
-        let mut sc_ref = sc_bound.borrow_mut();
+        let mut sc_ref = sc_bound.try_borrow_mut()?;
         let mut sc_ptr = SendScratchPtr(&mut sc_ref.inner as *mut ScratchBuf);
         py.allow_threads(|| {
             imgproc::box_blur_into(
@@ -798,7 +798,7 @@ fn sharpen(py: Python<'_>, src: &Bound<'_, PyAny>) -> PyResult<PyMat> {
 #[pyfunction]
 fn sharpen_into(py: Python<'_>, src: &Bound<'_, PyAny>, dst: &Bound<'_, PyMat>) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -821,7 +821,7 @@ fn sobel(py: Python<'_>, src: &Bound<'_, PyAny>) -> PyResult<PyMat> {
 #[pyfunction]
 fn sobel_into(py: Python<'_>, src: &Bound<'_, PyAny>, dst: &Bound<'_, PyMat>) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -857,12 +857,12 @@ fn canny_into(
     scratch: Option<&Bound<'_, PyScratchBuf>>,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
     if let Some(sc_bound) = scratch {
-        let mut sc_ref = sc_bound.borrow_mut();
+        let mut sc_ref = sc_bound.try_borrow_mut()?;
         let mut sc_ptr = SendScratchPtr(&mut sc_ref.inner as *mut ScratchBuf);
         py.allow_threads(|| {
             imgproc::canny_into(
@@ -911,7 +911,7 @@ fn threshold_into(
     kind: PyThresholdType,
 ) -> PyResult<u8> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -952,12 +952,12 @@ fn clahe_into(
     scratch: Option<&Bound<'_, PyScratchBuf>>,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
     if let Some(sc_bound) = scratch {
-        let mut sc_ref = sc_bound.borrow_mut();
+        let mut sc_ref = sc_bound.try_borrow_mut()?;
         let mut sc_ptr = SendScratchPtr(&mut sc_ref.inner as *mut ScratchBuf);
         py.allow_threads(|| {
             imgproc::clahe_into(
@@ -1007,7 +1007,7 @@ fn apply_color_map_into(
     colormap: PyColorMap,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -1119,7 +1119,7 @@ fn warp_affine_into(
 ) -> PyResult<()> {
     let m = extract_affine_matrix(matrix)?;
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -1182,7 +1182,7 @@ fn warp_perspective_into(
 ) -> PyResult<()> {
     let m = extract_perspective_matrix(matrix)?;
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -1253,7 +1253,7 @@ fn remap_into(
     let src_in = MatInput::from_any(py, src, TensorLayout::Hwc)?;
     let mx_in = MatInput::from_any(py, map_x, TensorLayout::Hwc)?;
     let my_in = MatInput::from_any(py, map_y, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let sp = SendMatPtr(src_in.as_mat() as *const Mat);
     let mxp = SendMatPtr(mx_in.as_mat() as *const Mat);
@@ -1299,12 +1299,12 @@ fn pyr_down_into(
     scratch: Option<&Bound<'_, PyScratchBuf>>,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
     if let Some(sc_bound) = scratch {
-        let mut sc_ref = sc_bound.borrow_mut();
+        let mut sc_ref = sc_bound.try_borrow_mut()?;
         let mut sc_ptr = SendScratchPtr(&mut sc_ref.inner as *mut ScratchBuf);
         py.allow_threads(|| {
             imgproc::pyr_down_into(
@@ -1346,12 +1346,12 @@ fn pyr_up_into(
     scratch: Option<&Bound<'_, PyScratchBuf>>,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
     if let Some(sc_bound) = scratch {
-        let mut sc_ref = sc_bound.borrow_mut();
+        let mut sc_ref = sc_bound.try_borrow_mut()?;
         let mut sc_ptr = SendScratchPtr(&mut sc_ref.inner as *mut ScratchBuf);
         py.allow_threads(|| {
             imgproc::pyr_up_into(
@@ -1410,7 +1410,7 @@ fn equalize_hist_into(
     dst: &Bound<'_, PyMat>,
 ) -> PyResult<()> {
     let input = MatInput::from_any(py, src, TensorLayout::Hwc)?;
-    let mut dst_ref = dst.borrow_mut();
+    let mut dst_ref = dst.try_borrow_mut()?;
     dst_ref.ensure_no_active_exports()?;
     let src_ptr = SendMatPtr(input.as_mat() as *const Mat);
     let mut dst_ptr = SendMatMutPtr(&mut dst_ref.inner as *mut Mat);
@@ -1473,7 +1473,7 @@ fn rectangle(
 ) -> PyResult<()> {
     let r = extract_rect(rect)?;
     let c = extract_scalar(color)?;
-    let mut m = mat.borrow_mut();
+    let mut m = mat.try_borrow_mut()?;
     imgproc::rectangle(&mut m.inner, r, c, thickness);
     Ok(())
 }
@@ -1490,7 +1490,7 @@ fn line(
     let p1 = extract_point(pt1)?;
     let p2 = extract_point(pt2)?;
     let c = extract_scalar(color)?;
-    let mut m = mat.borrow_mut();
+    let mut m = mat.try_borrow_mut()?;
     imgproc::line(&mut m.inner, p1, p2, c, thickness);
     Ok(())
 }
@@ -1506,7 +1506,7 @@ fn circle(
 ) -> PyResult<()> {
     let ctr = extract_point(center)?;
     let c = extract_scalar(color)?;
-    let mut m = mat.borrow_mut();
+    let mut m = mat.try_borrow_mut()?;
     imgproc::circle(&mut m.inner, ctr, radius, c, thickness);
     Ok(())
 }
@@ -1525,7 +1525,7 @@ fn polylines(
         .map(extract_point)
         .collect::<PyResult<Vec<_>>>()?;
     let c = extract_scalar(color)?;
-    let mut m = mat.borrow_mut();
+    let mut m = mat.try_borrow_mut()?;
     imgproc::polylines(&mut m.inner, &rust_pts, is_closed, c, thickness);
     Ok(())
 }
@@ -1540,7 +1540,7 @@ fn put_text(
 ) -> PyResult<()> {
     let p = extract_point(org)?;
     let c = extract_scalar(color)?;
-    let mut m = mat.borrow_mut();
+    let mut m = mat.try_borrow_mut()?;
     imgproc::put_text(&mut m.inner, text, p, font_scale, c);
     Ok(())
 }

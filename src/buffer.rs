@@ -30,7 +30,7 @@ impl<'py> MatInput<'py> {
         layout: TensorLayout,
     ) -> PyResult<Self> {
         if let Ok(mat_ref) = obj.downcast::<PyMat>() {
-            Ok(Self::Borrowed(mat_ref.borrow()))
+            Ok(Self::Borrowed(mat_ref.try_borrow()?))
         } else {
             Ok(Self::Owned(mat_from_py_buffer(py, obj, layout)?))
         }
