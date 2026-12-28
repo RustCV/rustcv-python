@@ -1,0 +1,83 @@
+name: RustCV Python CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "pyproject.toml"
+      - "src/**"
+      - "python/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "pyproject.toml"
+      - "src/**"
+      - "python/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Rust fmt & clippy
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          cargo fmt -- --check
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Build & test with maturin + pytest
+        run: |
+          uv venv .venv --python ${{ matrix.python-version }}
+          uv pip install --python .venv maturin pytest numpy mypy ruff opencv-python-headless
+          VIRTUAL_ENV="$PWD/.venv" uv run --python .venv maturin develop
+          .venv/bin/pytest || .venv/Scripts/pytest
+          .venv/bin/mypy || .venv/Scripts/mypy
+          .venv/bin/ruff check python tests || .venv/Scripts/ruff check python tests
+
+  headless-linux-container-gate:
+    name: Headless Linux Container Import Gate (No X11/Wayland)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          args: --release --out dist -i python3.12
+          manylinux: auto
+      - name: Verify `import rustcv` in minimal headless Python container (0 X11/Wayland libs)
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" python:3.12-slim bash -c '
+            set -euo pipefail
+            pip install --no-cache-dir /dist/*.whl
+            python -c "import rustcv; from rustcv import cv2; print(rustcv.__version__, rustcv.simd_backend())"
+          '
