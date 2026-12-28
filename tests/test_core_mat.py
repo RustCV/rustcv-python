@@ -96,6 +96,19 @@ def test_mat_aligned_and_lifetime_survival_after_del() -> None:
     mat = rustcv.Mat.aligned(15, 19, 3, rustcv.ElementType.U8, rustcv.SIMD_ALIGN)
     assert mat.step % rustcv.SIMD_ALIGN == 0
     assert mat.step >= 19 * 3
+    assert mat.is_continuous is False
+
+    # Strided aligned Mat is exported as non-C-contiguous via memoryview; clone_packed() packs it
+    mv = memoryview(mat)
+    assert mv.c_contiguous is False
+    with pytest.raises(TypeError):
+        mv.cast("B")
+    mv.release()
+
+    packed = mat.clone_packed()
+    assert packed.is_continuous is True
+    assert memoryview(packed).c_contiguous is True
+    assert len(bytearray(packed)) == 15 * 19 * 3
 
     arr = np.asarray(mat)
     arr[3, 4, 1] = 222
