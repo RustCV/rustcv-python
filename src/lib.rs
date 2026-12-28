@@ -62,6 +62,18 @@ impl PyParallelConfig {
         self.inner.min_rows_per_chunk
     }
 
+    fn should_parallelize(&self, rows: usize, cols: usize) -> bool {
+        self.inner.should_parallelize(rows, cols)
+    }
+
+    fn chunk_rows(&self, total_rows: usize) -> usize {
+        self.inner.chunk_rows(total_rows)
+    }
+
+    fn __eq__(&self, other: &PyParallelConfig) -> bool {
+        self.inner == other.inner
+    }
+
     fn __repr__(&self) -> String {
         format!(
             "ParallelConfig(num_threads={}, min_pixels={}, min_rows_per_chunk={})",
@@ -81,7 +93,9 @@ fn parallel_config() -> PyParallelConfig {
 /// Update the global `ParallelConfig` used by RustCV operators.
 #[pyfunction]
 fn set_parallel_config(py: Python<'_>, config: &PyParallelConfig) -> PyResult<()> {
-    rustcv::set_parallel_config(config.inner).map_err(|e| error::to_py_err(py, e))
+    let cfg = config.inner;
+    py.allow_threads(|| rustcv::set_parallel_config(cfg))
+        .map_err(|e| error::to_py_err(py, e))
 }
 
 /// High-resolution monotonic stopwatch mirroring `rustcv::core::tick_meter::TickMeter`.
