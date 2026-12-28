@@ -42,6 +42,19 @@ impl Drop for DlPackOwnerCtx {
     }
 }
 
+fn drop_owner_ctx_safely(ctx: Box<DlPackOwnerCtx>) {
+    // Guard against capsules finalized during CPython shutdown (`Py_Finalize`),
+    // where acquiring the GIL would panic.
+    if unsafe { ffi::Py_IsInitialized() } != 0 {
+        Python::with_gil(|_py| {
+            drop(ctx);
+        });
+    } else {
+        ctx.export_count.fetch_sub(1, Ordering::AcqRel);
+        std::mem::forget(ctx);
+    }
+}
+
 unsafe extern "C" fn dlpack_deleter_v0(managed: *mut DLManagedTensor) {
     if managed.is_null() {
         return;
@@ -49,9 +62,7 @@ unsafe extern "C" fn dlpack_deleter_v0(managed: *mut DLManagedTensor) {
     let boxed = unsafe { Box::from_raw(managed) };
     if !boxed.manager_ctx.is_null() {
         let ctx = unsafe { Box::from_raw(boxed.manager_ctx as *mut DlPackOwnerCtx) };
-        Python::with_gil(|_py| {
-            drop(ctx);
-        });
+        drop_owner_ctx_safely(ctx);
     }
 }
 
@@ -62,9 +73,7 @@ unsafe extern "C" fn dlpack_deleter_v1(managed: *mut DLManagedTensorVersioned) {
     let boxed = unsafe { Box::from_raw(managed) };
     if !boxed.manager_ctx.is_null() {
         let ctx = unsafe { Box::from_raw(boxed.manager_ctx as *mut DlPackOwnerCtx) };
-        Python::with_gil(|_py| {
-            drop(ctx);
-        });
+        drop_owner_ctx_safely(ctx);
     }
 }
 
