@@ -3,11 +3,15 @@
 mod buffer;
 mod dlpack;
 mod error;
+#[cfg(feature = "highgui")]
+mod highgui;
 #[cfg(feature = "imgcodecs")]
 mod imgcodecs;
 mod imgproc;
 mod mat;
 mod types;
+#[cfg(feature = "camera")]
+mod videoio;
 
 use pyo3::prelude::*;
 
@@ -192,6 +196,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     #[cfg(feature = "imgcodecs")]
     imgcodecs::register_imgcodecs(m)?;
     imgproc::register_imgproc(m)?;
+    #[cfg(feature = "camera")]
+    videoio::register_videoio(m)?;
+    #[cfg(feature = "highgui")]
+    highgui::register_highgui(m)?;
 
     m.add_function(wrap_pyfunction!(simd_backend, m)?)?;
     m.add_function(wrap_pyfunction!(parallel_enabled, m)?)?;
