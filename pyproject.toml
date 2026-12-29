@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "rustcv"
-version = "0.1.0"
+version = "0.1.1"
 description = "High-performance, pure-Rust computer vision framework for Python with zero-copy NumPy/DLPack interop, fused AI preprocessing, native camera capture, and OpenCV cv2 compatibility."
 readme = "README.md"
 requires-python = ">=3.10"

@@ -11,7 +11,7 @@ import rustcv._core as _core
 
 
 def test_version_constants_and_simd_backend() -> None:
-    assert rustcv.__version__ == "0.1.0"
+    assert rustcv.__version__ == "0.1.1"
     assert rustcv.simd_backend() in {"neon", "avx2", "wasm-simd128", "scalar"}
     assert isinstance(rustcv.parallel_enabled(), bool)
     assert rustcv.parallel_enabled() is True
