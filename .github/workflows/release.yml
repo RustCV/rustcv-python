@@ -54,6 +54,31 @@ jobs:
         with:
           target: ${{ matrix.target }}
           args: --release --out dist -i python3.10 python3.11 python3.12 python3.13
+      - name: Verify macOS wheels have zero unresolved compiler-rt symbols
+        run: |
+          python3.12 - <<'PY'
+          import glob, os, subprocess, tempfile, zipfile
+
+          for whl in sorted(glob.glob("dist/*.whl")):
+              with tempfile.TemporaryDirectory() as d:
+                  with zipfile.ZipFile(whl) as zf:
+                      zf.extractall(d)
+                  sos = glob.glob(os.path.join(d, "rustcv", "_core*.so"))
+                  assert sos, f"missing _core*.so in {whl}"
+                  out = subprocess.check_output(["nm", "-u", sos[0]], text=True)
+                  bad = [
+                      line for line in out.splitlines()
+                      if "isPlatformVersionAtLeast" in line or "clang_rt" in line
+                  ]
+                  assert not bad, f"unresolved compiler-rt symbols in {whl}: {bad}"
+                  print(f"OK (0 unresolved clang_rt symbols): {os.path.basename(whl)}")
+          PY
+      - name: Smoke-import native x86_64 macOS wheel
+        if: matrix.target == 'x86_64-apple-darwin'
+        run: |
+          python3.12 -m venv /tmp/smoke-mac
+          /tmp/smoke-mac/bin/pip install --no-cache-dir dist/*cp312*.whl
+          /tmp/smoke-mac/bin/python -c "import rustcv; from rustcv import cv2; print(rustcv.__version__, rustcv.simd_backend())"
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-macos-${{ matrix.target }}
